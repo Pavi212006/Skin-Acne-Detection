@@ -158,16 +158,12 @@ class UploadValidationTests(unittest.TestCase):
         self.assertIsInstance(response, tuple)
         self.assertEqual(response[1], 500)
 
-    def test_original_filename_is_not_used_as_saved_path(self):
+    def test_uploaded_skin_image_is_not_persisted(self):
         RequestStub.files = {"file": UploadedFile("../../unsafe.png", valid_png_bytes())}
         response = self.app_module.predict()
         self.assertIsNotNone(response)
-        saved_files = list(self.app_module.UPLOAD_FOLDER.glob("*"))
-        self.assertEqual(len(saved_files), 1)
-        self.assertTrue(saved_files[0].is_file())
-        self.assertNotIn("..", saved_files[0].name)
-        self.assertNotIn("/", saved_files[0].name)
-        self.assertEqual(saved_files[0].suffix, ".jpg")
+        self.assertIsNone(response["image_url"])
+        self.assertFalse((Path(self.temp_dir.name) / "uploads").exists())
 
     def test_five_megabyte_request_limit_is_configured(self):
         self.assertEqual(self.app_module.app.config["MAX_CONTENT_LENGTH"], 5 * 1024 * 1024)
