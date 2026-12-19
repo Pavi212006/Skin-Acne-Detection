@@ -5,16 +5,14 @@ weights and the original training/preprocessing pipeline must be verified
 before predictions can be interpreted as meaningful.
 """
 from pathlib import Path
-import uuid
 
 import numpy as np
-from flask import Flask, render_template, request, url_for
+from flask import Flask, render_template, request
 from PIL import Image, UnidentifiedImageError
 from tensorflow.keras.models import load_model
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "acne_cnn_model.h5"
-UPLOAD_FOLDER = BASE_DIR / "static" / "uploads"
 IMG_HEIGHT = 126
 IMG_WIDTH = 126
 TARGET_SIZE = (IMG_WIDTH, IMG_HEIGHT)
@@ -28,7 +26,6 @@ IMAGENET_STDS = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
-app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
 
 model = None
 try:
@@ -129,19 +126,13 @@ def predict():
             "This is an experimental result, not a medical diagnosis."
         )
 
-        # Save a normalized JPEG copy only after successful decoding and inference.
-        UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-        safe_filename = f"{uuid.uuid4().hex}.jpg"
-        saved_path = UPLOAD_FOLDER / safe_filename
-        uploaded.stream.seek(0)
-        with Image.open(uploaded.stream) as source:
-            source.convert("RGB").save(saved_path, format="JPEG", quality=90)
-
+        # Do not persist uploaded skin images on disk or expose them through
+        # Flask's public static directory.
         return render_template(
             "index.html",
             prediction=result_text,
             error=False,
-            image_url=url_for("static", filename=f"uploads/{safe_filename}"),
+            image_url=None,
         )
     except ValueError as exc:
         return render_template(
